@@ -8,6 +8,7 @@ import {
   AMMO_NAMES, RARITY_NAME, aliveCount, wrapAngle
 } from './sim.js';
 import { createRenderer, makeMiniMapBase } from './render.js';
+import { loadAssets } from './assets.js';
 import { createAudio } from './audio.js';
 import { createNet } from './net.js';
 
@@ -29,7 +30,7 @@ var SPEED = clamp(parseInt(params.get('speed') || '1', 10) || 1, 1, 8);
 var canvas = $('gl');
 var map = buildMap(20261227);
 var grid = makeGrid(map.colliders);
-var renderer = createRenderer(canvas, map);
+var renderer = null;   /* created in begin() after the GLB models load */
 var audio = createAudio();
 var miniBase = makeMiniMapBase(map, 480, false);
 var mmCtx = $('minimap').getContext('2d');
@@ -1007,6 +1008,7 @@ function buildView(dtR) {
 /* --------------------------------------------------------- render loop --- */
 var lastFrameS = 0;
 function renderFrame() {
+  if (!renderer) return;
   var nowS = performance.now() / 1000;
   var dtR = clamp(nowS - lastFrameS, 0.001, 0.06);
   lastFrameS = nowS;
@@ -1070,10 +1072,12 @@ window.addEventListener('unhandledrejection', function (ev) {
 var engine = null;
 function applyPixelRatio(scale) {
   app.pixelScale = scale;
+  if (!renderer) return;
   var pr = Math.min(window.devicePixelRatio || 1, 1.6) * scale;
   renderer.setPixelRatio(Math.max(0.45, pr));
 }
 function onResize() {
+  if (!renderer) return;
   var w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
   renderer.resize(w, h);
   applyPixelRatio(app.pixelScale || 1);
@@ -1180,4 +1184,27 @@ function boot() {
   if (params.get('autostart') === '1') { startSolo(); }
   if (params.get('help') === '1') { show(el.helpPanel); }
 }
-boot();
+/* load the CC0 GLB models first, then build the renderer (procedural fallback on failure) */
+function begin() {
+  var titleEl = $('titleScreen'), note = $('loadNote');
+  if (titleEl) titleEl.style.pointerEvents = 'none';
+  function ready(assets) {
+    try { renderer = createRenderer(canvas, map, assets); }
+    catch (e) { renderer = createRenderer(canvas, map, null); assets = null; }
+    window.__ar.renderer = renderer;
+    if (titleEl) titleEl.style.pointerEvents = '';
+    if (note) {
+      if (assets && assets.ok > 0 && assets.failed === 0) note.textContent = 'ម៉ូដែល 3D ពិត៖ GLB ' + assets.ok + ' ឯកសារ (CC0)';
+      else if (assets && assets.ok > 0) note.textContent = 'ម៉ូដែល 3D ពិត៖ GLB ' + assets.ok + '/' + assets.total + ' (CC0)';
+      else note.textContent = 'ម៉ូដែល 3D៖ បង្កើតដោយកូដ (fallback)';
+    }
+    boot();
+  }
+  if (note) note.textContent = 'កំពុងផ្ទុកម៉ូដែល 3D…';
+  try {
+    loadAssets(function (done, total) {
+      if (note) note.textContent = 'កំពុងផ្ទុកម៉ូដែល 3D… ' + Math.round(done / total * 100) + '%';
+    }).then(ready, function () { ready(null); });
+  } catch (e) { ready(null); }
+}
+begin();

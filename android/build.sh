@@ -20,7 +20,7 @@ echo "[1/6] stage web assets"
 rm -rf build
 mkdir -p build/assets/www build/classes build/dex build/res
 cp "$ROOT/index.html" "$ROOT/engine.js" build/assets/www/
-cp -r "$ROOT/src" "$ROOT/vendor" build/assets/www/
+cp -r "$ROOT/src" "$ROOT/vendor" "$ROOT/assets" build/assets/www/
 du -sh build/assets/www
 
 echo "[2/6] compile resources + link assets"
@@ -29,7 +29,7 @@ echo "[2/6] compile resources + link assets"
   --manifest AndroidManifest.xml \
   -A build/assets build/res.zip \
   --min-sdk-version 24 --target-sdk-version 34 \
-  --version-code 1 --version-name 1.0
+  --version-code 2 --version-name 1.1
 
 echo "[3/6] compile Java"
 find src -name '*.java' > build/sources.txt
@@ -42,6 +42,9 @@ echo "[4/6] add dex to APK"
 unzip -l build/base.apk | grep -q 'assets/www/index.html'
 unzip -l build/base.apk | grep -q 'assets/www/src/main.js'
 unzip -l build/base.apk | grep -q 'assets/www/vendor/peerjs.min.js'
+unzip -l build/base.apk | grep -q 'assets/www/assets/models/house_thai.glb'
+unzip -l build/base.apk | grep -q 'assets/www/assets/models/char_soldier.glb'
+unzip -l build/base.apk | grep -q 'assets/www/assets/models/weapon_rifle.glb'
 
 echo "[5/6] align"
 "$BT/zipalign" -f 4 build/base.apk build/aligned.apk

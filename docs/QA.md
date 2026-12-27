@@ -22,6 +22,19 @@ Date: 2026-12-27.
 | Online: client DROP input → host actor 1 falls and lands; client snapshot shows the same position | pass |
 | Online: client move input → host actor 1 moves 7.11 m, both sides report the same position | pass |
 
+### Real GLB models (CC0) — v1.1b
+
+| Check | Result |
+|---|---|
+| 11 GLB files load (4 houses, 2 rigged characters, 5 weapons); title note shows "GLB 11 ឯកសារ (CC0)" | pass (8.2 s in headless browser, 16 MB, no console/page errors) |
+| Houses: procedural house geometry skipped, real textured house models placed at the map house spots (scaled to footprint) | pass (title + ground screenshots show textured stilt houses) |
+| Characters: real rigged GLB models with idle/walk/jog clips replace the box characters; `actorRecs` shows `glb:true` for all visible actors | pass (screenshot: soldier walks and runs; clip switches with speed) |
+| Weapons: the active GLB gun is shown on the character for each weapon kind | pass (actor data: correct child visible per kind; no errors) |
+| Solo still works with GLB models: plane → drop → land → fire (mag 12→4), reload, move | pass |
+| Headless software WebGL FPS at 960×540 with GLB models | 9 fps (same range as before the models: 9–11 fps) |
+| Fallback to code-generated models when a GLB fails | code path present (`renderer = createRenderer(canvas, map, null)`), not exercised in browser |
+
+
 Notes:
 - In the two-tab browser test the second tab is a background tab, so the test sent the client's inputs through the same `net.toHost` call that `updateClient` uses, instead of the client's rAF loop (background tabs throttle rAF). The client render loop with prediction was not measured against a real second device.
 - Headless software WebGL (CPU rasterizer) runs the title/ground scene at 9–11 fps at 960×540 after the v1.1 look upgrade (the engine lowers render resolution automatically when frames get slow). Before the upgrade it ran at 16–36 fps. Real GPU phones were not measured.
@@ -32,3 +45,4 @@ Notes:
 - Online play across two real devices/networks (NAT traversal through the public PeerJS broker).
 - A full real-time match UI run to the victory screen in the browser: win/lose/restart logic is covered by `tools/simtest.mjs` and the earlier browser run where the idle player was eliminated (status lost, end flow), but the end-screen visuals were not screenshotted with a fresh run.
 - Google Play upload/AAB signing (see `docs/PLAY-RELEASE.md`).
+- GLB model look on a real phone GPU: real houses are ~19.5k triangles each and characters ~19k triangles each (textures shrunk to 1024 / 512 px at load). Frame time on a real device was not measured.

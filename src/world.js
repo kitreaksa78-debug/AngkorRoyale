@@ -159,7 +159,7 @@ function roofLocal(gb, hx, hz, rotY, lx0, lx1, lz0, lz1, yEave, yRidge, roofCl, 
 
 /* --------------------------------------------------------- world build --- */
 
-export function buildWorldGeometry(map) {
+export function buildWorldGeometry(map, opts) {
   var gb = new GB();       /* opaque static world */
   var wb = new GB();       /* water (transparent material) */
   var i, j;
@@ -266,8 +266,8 @@ export function buildWorldGeometry(map) {
     }
   }
 
-  /* ---- houses ---- */
-  for (i = 0; i < map.houses.length; i++) addHouse(gb, map.houses[i], i);
+  /* ---- houses ---- (skipped when real GLB house models are placed by render.js) */
+  if (!(opts && opts.noHouses)) for (i = 0; i < map.houses.length; i++) addHouse(gb, map.houses[i], i);
 
   /* ---- pagoda, stalls, crates, haystacks, rocks, boats, flags ---- */
   for (i = 0; i < map.pagodas.length; i++) addPagoda(gb, map.pagodas[i]);

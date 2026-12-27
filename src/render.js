@@ -4,6 +4,7 @@
  */
 import * as THREE from '../vendor/three.module.js';
 import { Character3D } from './character.js';
+import { clone as skeletonClone } from '../vendor/addons/utils/SkeletonUtils.js';
 import { buildWorldGeometry, makeGunGeometry, C, GB, gbToGeometry, makeMiniMapBase } from './world.js';
 import { makeGrid, rayBlockDist, clamp } from './mapgen.js';
 import { WEAPONS } from './sim.js';
@@ -15,7 +16,7 @@ var SHIRTS = [0x2f6fb3, 0x3c8c5a, 0xb3542f, 0x6b4fa0, 0x2f7f8c, 0xc06a2e, 0x8a3b
 var PANTS = [0x2c3542, 0x4a3a2a, 0x3a4a2f, 0x444a55];
 var LIGHT_DIR = new THREE.Vector3(-0.55, 0.42, 0.32).normalize();
 
-export function createRenderer(canvas, map) {
+export function createRenderer(canvas, map, assets) {
   THREE.ColorManagement.enabled = false;
   var gl = new THREE.WebGLRenderer({ canvas: canvas, antialias: false, powerPreference: 'high-performance' });
   gl.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -175,7 +176,9 @@ export function createRenderer(canvas, map) {
   }
 
   /* ---- static world ---- */
-  var wg = buildWorldGeometry(map);
+  var useGlbHouses = !!(assets && assets.houses && assets.houses.length);
+  var wg = buildWorldGeometry(map, { noHouses: useGlbHouses });
+  if (useGlbHouses) addGlbHouses();
   var land = new THREE.Mesh(wg.land, textured(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.95, 0.24, 0.030, false));
   land.matrixAutoUpdate = false; land.frustumCulled = false;
   scene.add(land);
@@ -312,8 +315,24 @@ export function createRenderer(canvas, map) {
   /* ---- actors ---- */
   var gunGeo = {};
   var kinds = ['pistol', 'smg', 'shotgun', 'rifle', 'sniper'];
-  for (var gi = 0; gi < kinds.length; gi++) gunGeo[kinds[gi]] = makeGunGeometry(kinds[gi]);
+  var useGlbGuns = !!(assets && assets.guns && Object.keys(assets.guns).length);
   var gunMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  for (var gi = 0; gi < kinds.length; gi++) {
+    if (!(useGlbGuns && assets.guns[kinds[gi]])) gunGeo[kinds[gi]] = makeGunGeometry(kinds[gi]);
+  }
+  /* holder group: one weapon model per kind, only the active one is visible */
+  function makeGunHolder() {
+    var holder = new THREE.Group();
+    for (var i = 0; i < kinds.length; i++) {
+      var part;
+      if (useGlbGuns && assets.guns[kinds[i]]) part = assets.guns[kinds[i]].clone(true);
+      else { part = new THREE.Group(); var gm = new THREE.Mesh(gunGeo[kinds[i]], gunMat); gm.rotation.x = -Math.PI / 2; part.add(gm); }
+      part.visible = kinds[i] === 'pistol';
+      holder.add(part);
+    }
+    return holder;
+  }
+  var useGlbChars = !!(assets && assets.chars && assets.chars.length);
   var shadowGeo = new THREE.CircleGeometry(0.56, 12).rotateX(-Math.PI / 2);
   var shadowMat = new THREE.MeshBasicMaterial({ color: 0x0a0a08, transparent: true, opacity: 0.28, depthWrite: false });
   var chuteGeo = (function () {
@@ -339,10 +358,9 @@ export function createRenderer(canvas, map) {
       skin: SKINS[id % SKINS.length], shirt: SHIRTS[(id * 3 + 1) % SHIRTS.length], pants: PANTS[(id * 5) % PANTS.length],
       shoe: 0x1c1c20, hair: 0x1f1814, krama: (id % 5 === 4) ? 0x2f6fb3 : 0xc8372d
     };
-    var ch = new Character3D({ colors: colors });
+    var ch = useGlbChars ? makeGlbActor(assets.chars[id % assets.chars.length]) : new Character3D({ colors: colors });
     ch.object.frustumCulled = false;
-    var gun = new THREE.Mesh(gunGeo.pistol, gunMat);
-    gun.frustumCulled = false;
+    var gun = makeGunHolder();
     ch.attachToHand(gun);
     var shadow = new THREE.Mesh(shadowGeo, shadowMat);
     shadow.renderOrder = 1;
@@ -370,7 +388,11 @@ export function createRenderer(canvas, map) {
     var sh = a.state === 'ground' ? Math.max(0.35, 1 - (a.y || 0) * 0.35) : 1;
     rec.shadow.scale.set(sh, 1, sh);
     var wk = a.weapon || 'pistol';
-    if (rec.gunKind !== wk) { rec.gunKind = wk; rec.gun.geometry = gunGeo[wk] || gunGeo.pistol; }
+    if (rec.gunKind !== wk) {
+      rec.gunKind = wk;
+      var gkOk = !!(gunGeo[wk] || (useGlbGuns && assets.guns[wk]));
+      for (var gk = 0; gk < kinds.length; gk++) rec.gun.children[gk].visible = kinds[gk] === (gkOk ? wk : 'pistol');
+    }
     ch.setChute(a.state === 'fall');
     ch.setAim(a.state === 'ground' && !!a.aiming);
     var near = _pv.copy(root.position).distanceToSquared(camPos) < 90 * 90;
@@ -384,6 +406,71 @@ export function createRenderer(canvas, map) {
       rec.chute.position.set(a.x, (a.y || 0) + 3.3, a.z);
       rec.chute.rotation.y = a.yaw * 0.3;
     } else if (rec.chute) rec.chute.visible = false;
+  }
+
+  /* ---- real GLB characters (CC0, rigged): idle-a / walk / jog clips ---- */
+  function makeGlbActor(tmpl) {
+    var model = skeletonClone(tmpl.scene);
+    var root = new THREE.Group();
+    root.add(model);
+    var mixer = new THREE.AnimationMixer(model);
+    var acts = {};
+    for (var i = 0; i < tmpl.clips.length; i++) {
+      var c = tmpl.clips[i];
+      if (c.name === 'idle-a' || c.name === 'walk' || c.name === 'jog') {
+        var a = mixer.clipAction(c);
+        a.setLoop(THREE.LoopRepeat, Infinity);
+        acts[c.name] = a;
+      }
+    }
+    var cur = '';
+    var hs = tmpl.height / 1.8;
+    var api = {
+      object: root, mixer: mixer, aiming: false, chuting: false, speed: 0, glb: true,
+      setSpeed: function (v) { this.speed = v || 0; },
+      setAim: function (v) { this.aiming = !!v; },
+      setChute: function (v) { this.chuting = !!v; },
+      /* gun holder sits at the chest, on the right side, pointing forward */
+      attachToHand: function (obj) {
+        obj.position.set(-0.17 * hs, tmpl.height * 0.66, 0.26 * hs);
+        obj.rotation.set(0.04, 0.12, 0);
+        obj.scale.setScalar(1.1);
+        root.add(obj);
+      },
+      update: function (dt) {
+        var sp = this.speed;
+        var want = sp < 0.15 ? 'idle-a' : (sp < 2.4 ? 'walk' : 'jog');
+        if (want !== cur && acts[want]) {
+          if (cur && acts[cur]) acts[cur].fadeOut(0.22);
+          acts[want].reset().setEffectiveTimeScale(1).setEffectiveWeight(1).fadeIn(0.22).play();
+          cur = want;
+        }
+        if (cur === 'walk' && acts.walk) acts.walk.setEffectiveTimeScale(clamp(sp / 1.4, 0.6, 1.7));
+        else if (cur === 'jog' && acts.jog) acts.jog.setEffectiveTimeScale(clamp(sp / 4.6, 0.7, 1.5));
+        mixer.update(dt);
+      }
+    };
+    if (acts['idle-a']) { acts['idle-a'].play(); cur = 'idle-a'; }
+    return api;
+  }
+
+  /* ---- real GLB houses (CC0): clone the shared model, scale to the map footprint ---- */
+  function addGlbHouses() {
+    var by = {}, fallback = assets.houses[0];
+    for (var k = 0; k < assets.houses.length; k++) by[assets.houses[k].name] = assets.houses[k];
+    var STILT = ['house_thai', 'house_nipa', 'house_bamboo', 'house_malay'];
+    var BRICK = ['house_malay', 'house_bamboo', 'house_thai'];
+    for (var i = 0; i < map.houses.length; i++) {
+      var h = map.houses[i];
+      var list = h.kind === 'brick' ? BRICK : STILT;
+      var t = by[list[i % list.length]] || fallback;
+      var g = t.scene.clone(true);
+      var s = ((h.w / t.size.x) + (h.d / t.size.z)) / 2;
+      g.scale.setScalar(s);
+      g.rotation.y = h.rot * Math.PI / 2;
+      g.position.set(h.x, -t.minY * s, h.z);
+      scene.add(g);
+    }
   }
 
   /* ---- FX pools ---- */

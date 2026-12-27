@@ -78,6 +78,6 @@ Browser checks done for this version are listed in `docs/QA.md`.
 
 ## Known limits
 
-- The look is a stylised low-poly 3D style with procedural textures, not photoreal assets; there are no downloaded GLB models.
+- Real CC0 GLB models are bundled for the village houses, characters and weapons (`assets/models/`, see `assets/models/CREDITS.md`). Pagoda, temple, stalls, trees and terrain are still built by code. Models are styled low-poly, not photoreal.
 - Online play relies on the free public PeerJS broker for signalling; there is no dedicated game server, matchmaking, accounts, chat or anti-cheat. Up to 8 humans per room.
 - The APK is signed with a debug key. Publishing to Google Play needs a developer account and your own upload key.
