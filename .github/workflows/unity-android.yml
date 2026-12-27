@@ -1,0 +1,61 @@
+name: Build Unity High-3D APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "unity/**"
+      - ".github/workflows/unity-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-unity-apk:
+    name: Build Android APK (Unity 6 URP High 3D)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: unity/Library
+          key: Library-unity-android-${{ hashFiles('unity/Packages/manifest.json', 'unity/Assets/Art/Models/**') }}
+          restore-keys: |
+            Library-unity-android-
+
+      - name: Build Unity High-3D APK
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: Android
+          projectPath: unity
+          unityVersion: auto
+          androidExportType: androidPackage
+          buildMethod: AngkorRoyale.EditorTools.AngkorAndroidBuild.BuildForCI
+          buildsPath: builds
+          buildName: AngkorRoyale-Unity
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AngkorRoyale-Unity-High3D-APK
+          path: builds/Android/AngkorRoyale-Unity.apk
+          if-no-files-found: error
+
+      - name: Publish Unity APK Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: unity-latest
+          name: Angkor Royale Unity High-3D (latest)
+          body: Automatic Unity 6 URP High-3D Android APK build with real .glb 3D models imported via glTFast.
+          files: builds/Android/AngkorRoyale-Unity.apk
+          make_latest: true
