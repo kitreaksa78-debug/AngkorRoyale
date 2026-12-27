@@ -15,6 +15,7 @@ Date: 2026-12-27.
 | Desktop: WASD move, mouse look with pointer lock, fire (3 shots, mag 12→9), reload R (mag 12, reserve 21) | pass |
 | Touch HUD (`?touch=1`, 915×412): joystick drag moves the player (5.03 m in 0.8 s), look drag changes yaw, បាញ់ fires, លោត jumps, ដាក់គ្រាប់ reloads | pass |
 | HUD: HP/armor bars, weapon/ammo, minimap with areas + zone circles + player arrow, kill feed, zone timer, region tag, damage numbers, hit marker | seen in screenshots |
+| Look upgrade v1.1: baked sky cloud layer, triplanar grain + grass-blade + speckle detail texture, bump from detail gradient (land), animated ripples + specular on water, rim fill light | pass (no shader errors in console; screenshot) |
 | Detail texture material compiles without WebGL errors; grass, dirt, roofs, walls show grain | pass (no shader errors in console) |
 | Window blur pauses the match, pause screen returns to menu | observed during testing (screenshot after blur showed pause overlay) |
 | Online: host creates 4-letter room (PeerJS cloud), client joins by code, lobby lists both names, host starts, both enter the plane | pass |
@@ -23,7 +24,7 @@ Date: 2026-12-27.
 
 Notes:
 - In the two-tab browser test the second tab is a background tab, so the test sent the client's inputs through the same `net.toHost` call that `updateClient` uses, instead of the client's rAF loop (background tabs throttle rAF). The client render loop with prediction was not measured against a real second device.
-- Headless software WebGL runs at 16–36 fps; real GPU phones were not measured.
+- Headless software WebGL (CPU rasterizer) runs the title/ground scene at 9–11 fps at 960×540 after the v1.1 look upgrade (the engine lowers render resolution automatically when frames get slow). Before the upgrade it ran at 16–36 fps. Real GPU phones were not measured.
 
 ## Not verified (must be checked by the developer)
 

@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="km">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<meta name="theme-color" content="#1b140c" />
+<link rel="icon" href="data:," />
+<title>អង្គរ រ៉ូយ៉ល់ — Angkor Royale</title>
+<style>
+  :root {
+    --gold: #f0c66a; --gold2: #ffe2a6; --cream: #fff3d9; --ink: #1b140c; --ink2: #2a1f12;
+    --red: #c8372d; --green: #58c26a; --blue: #5fb8ff;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #1b140c;
+    font-family: 'Noto Sans Khmer', 'Khmer OS Battambang', 'Battambang', 'Khmer OS Siemreap', system-ui, sans-serif;
+    color: var(--cream); user-select: none; -webkit-user-select: none; touch-action: none; overscroll-behavior: none;
+  }
+  #gl { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: block; background: #ead8b4; }
+  button { font-family: inherit; color: inherit; cursor: pointer; border: 0; outline: none; }
+  .hidden { display: none !important; }
+
+  /* ---------------- common panels ---------------- */
+  .overlay {
+    position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 30;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(12, 8, 4, 0.55);
+  }
+  .panel {
+    background: linear-gradient(180deg, rgba(34, 24, 13, 0.94), rgba(20, 14, 8, 0.95));
+    border: 1px solid rgba(240, 198, 106, 0.38); border-radius: 18px;
+    box-shadow: 0 22px 70px rgba(0, 0, 0, 0.65), 0 0 0 3px rgba(0,0,0,0.25);
+    padding: 18px 22px; max-width: 92vw; max-height: 92vh; overflow-y: auto; text-align: center;
+    -webkit-overflow-scrolling: touch;
+  }
+  .btn {
+    display: inline-block; padding: 11px 22px; margin: 5px 6px; border-radius: 12px;
+    font-size: 16px; font-weight: 700; letter-spacing: 0.2px; color: #2a1a08;
+    background: linear-gradient(180deg, #ffe6b0, #e9b859 60%, #c8923a);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 240, 200, 0.35) inset;
+    transition: transform 0.08s ease, filter 0.12s ease;
+  }
+  .btn:active { transform: scale(0.96); filter: brightness(0.92); }
+  .btn.ghost { background: rgba(255, 240, 210, 0.08); color: var(--gold2); box-shadow: 0 0 0 1px rgba(240, 198, 106, 0.45) inset; }
+  .btn.red { background: linear-gradient(180deg, #f0705c, #c8372d 65%, #9c281f); color: #fff3e6; }
+  .btn.blue { background: linear-gradient(180deg, #8fd0ff, #3f8fd6 65%, #2b6cab); color: #f2faff; }
+  .btn.big { font-size: 19px; padding: 14px 34px; border-radius: 14px; }
+  .btn[disabled] { opacity: 0.45; pointer-events: none; }
+
+  /* ---------------- title ---------------- */
+  #titleScreen {
+    position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 20;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: linear-gradient(180deg, rgba(10, 7, 3, 0.2) 0%, rgba(10, 7, 3, 0.04) 35%, rgba(10, 7, 3, 0.62) 100%);
+    text-align: center; padding: 10px 14px;
+  }
+  #titleScreen .logo {
+    font-family: 'Battambang', 'Noto Sans Khmer', serif; font-weight: 700;
+    font-size: 46px; line-height: 1.05; color: #ffe9bd;
+    text-shadow: 0 3px 0 rgba(60, 30, 8, 0.6), 0 8px 34px rgba(0, 0, 0, 0.75), 0 0 40px rgba(255, 180, 80, 0.35);
+  }
+  #titleScreen .logo small { display: block; font-size: 15px; letter-spacing: 5px; color: var(--gold); font-weight: 700; margin-top: 2px; }
+  #titleScreen .tag { font-size: 14px; color: #ffe8c4; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85); margin: 8px 0 16px; }
+  #titleScreen .actions { display: flex; flex-direction: column; align-items: center; }
+  #titleScreen .btn { min-width: 250px; }
+  #titleScreen .foot { position: absolute; left: 0; right: 0; bottom: 8px; font-size: 11px; color: rgba(255, 240, 215, 0.72); text-shadow: 0 1px 4px #000; padding: 0 12px; }
+  #titleScreen .badge { position: absolute; top: 10px; left: 12px; font-size: 11px; padding: 4px 9px; border-radius: 9px; background: rgba(20, 14, 8, 0.62); border: 1px solid rgba(240, 198, 106, 0.35); color: var(--gold2); }
+
+  /* ---------------- help / online ---------------- */
+  .panel h2 { margin: 0 0 8px; font-family: 'Battambang', serif; color: var(--gold2); font-size: 22px; }
+  .panel h3 { margin: 12px 0 4px; color: var(--gold); font-size: 15px; }
+  .panel p, .panel li { font-size: 13.5px; line-height: 1.65; color: #f3e6cf; text-align: left; }
+  .panel ul { margin: 4px 0 4px 18px; padding: 0; }
+  .rule { text-align: left; max-width: 560px; }
+  .rule b { color: var(--gold2); }
+  .row { display: flex; align-items: center; justify-content: center; margin: 8px 0; flex-wrap: wrap; }
+  .row > * { margin: 4px 5px; }
+  input[type=text] {
+    font-family: inherit; font-size: 16px; color: var(--cream); background: rgba(0, 0, 0, 0.38);
+    border: 1px solid rgba(240, 198, 106, 0.42); border-radius: 10px; padding: 10px 12px; outline: none; min-width: 0;
+  }
+  input[type=text]:focus { border-color: var(--gold); }
+  #joinCode { width: 118px; text-align: center; text-transform: uppercase; letter-spacing: 4px; font-weight: 700; font-size: 19px; }
+  #onlineName { width: 170px; text-align: center; }
+  #lobbyCode { font-family: 'Battambang', serif; font-size: 36px; letter-spacing: 8px; color: #ffe9bd; margin: 4px 0; text-shadow: 0 0 22px rgba(255, 190, 100, 0.45); }
+  #lobbyList { list-style: none; margin: 6px auto; padding: 0; max-width: 280px; }
+  #lobbyList li { background: rgba(255, 240, 210, 0.07); border-radius: 8px; padding: 6px 12px; margin: 4px 0; font-size: 14px; text-align: left; }
+  #lobbyList li::before { content: '● '; color: var(--green); }
+  #lobbyStatus { font-size: 13px; color: #ffd9a0; min-height: 20px; margin: 4px 0; }
+  .tiny { font-size: 11.5px; color: #c8b694; }
+
+  /* ---------------- HUD ---------------- */
+  #hud { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 10; pointer-events: none; }
+  #hud .topLeft { position: absolute; left: 12px; top: 10px; display: flex; }
+  .pill {
+    background: rgba(16, 11, 6, 0.62); border: 1px solid rgba(240, 198, 106, 0.28); border-radius: 10px;
+    padding: 5px 11px; margin-right: 7px; text-align: center; min-width: 70px;
+  }
+  .pill b { display: block; font-size: 19px; line-height: 1.1; color: #fff4da; }
+  .pill span { font-size: 10.5px; color: #d6c3a0; }
+  #zoneBar {
+    position: absolute; left: 50%; top: 10px; transform: translateX(-50%);
+    background: rgba(16, 11, 6, 0.62); border: 1px solid rgba(240, 198, 106, 0.28); border-radius: 10px;
+    padding: 4px 14px; text-align: center; white-space: nowrap;
+  }
+  #zoneTimer { font-size: 15px; font-weight: 700; color: #ffe9bd; }
+  #zoneTimer.shrink { color: #ff8f63; }
+  #zoneWarn { font-size: 11.5px; color: #ffb08a; display: none; }
+  #zoneWarn.on { display: block; animation: pulse 0.8s infinite alternate; }
+  @keyframes pulse { from { opacity: 1; } to { opacity: 0.45; } }
+
+  #miniWrap { position: absolute; right: 10px; top: 10px; width: 132px; height: 132px; border-radius: 12px; overflow: hidden; border: 2px solid rgba(240, 198, 106, 0.55); background: #3d5a33; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); }
+  #minimap { width: 100%; height: 100%; display: block; }
+  #miniTools { position: absolute; right: 150px; top: 10px; display: flex; pointer-events: auto; }
+  .iconBtn {
+    width: 36px; height: 36px; border-radius: 10px; margin-left: 6px; font-size: 15px; font-weight: 700;
+    background: rgba(16, 11, 6, 0.66); border: 1px solid rgba(240, 198, 106, 0.3); color: var(--gold2);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .iconBtn:active { transform: scale(0.94); }
+
+  #killFeed { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); width: 300px; text-align: center; }
+  .kf { display: inline-block; background: rgba(16, 11, 6, 0.62); border-radius: 8px; padding: 3px 10px; margin: 2px auto; font-size: 12px; color: #f6ead3; white-space: nowrap; }
+  .kf b { color: var(--gold2); }
+  .kf.me b { color: #8ff0a0; }
+
+  #crosshair { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; opacity: 0.9; }
+  #crosshair i { position: absolute; background: rgba(255, 248, 232, 0.92); box-shadow: 0 0 4px rgba(0, 0, 0, 0.8); }
+  #crosshair i:nth-child(1) { left: 12px; top: 2px; width: 2px; height: 8px; }
+  #crosshair i:nth-child(2) { left: 12px; bottom: 2px; width: 2px; height: 8px; }
+  #crosshair i:nth-child(3) { top: 12px; left: 2px; height: 2px; width: 8px; }
+  #crosshair i:nth-child(4) { top: 12px; right: 2px; height: 2px; width: 8px; }
+  #crosshair em { position: absolute; left: 11px; top: 11px; width: 4px; height: 4px; border-radius: 50%; background: #ffd88a; }
+  #hitmarker { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; opacity: 0; transition: opacity 0.25s ease; }
+  #hitmarker.on { opacity: 1; transition: none; }
+  #hitmarker i { position: absolute; width: 10px; height: 2px; background: #ffe6b0; box-shadow: 0 0 4px #000; }
+  #hitmarker i:nth-child(1) { left: 0; top: 3px; transform: rotate(45deg); }
+  #hitmarker i:nth-child(2) { right: 0; top: 3px; transform: rotate(-45deg); }
+  #hitmarker i:nth-child(3) { left: 0; bottom: 3px; transform: rotate(-45deg); }
+  #hitmarker i:nth-child(4) { right: 0; bottom: 3px; transform: rotate(45deg); }
+
+  #dmgLayer { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; }
+  .dmg { position: absolute; font-weight: 700; font-size: 15px; color: #ffe08a; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9); transform: translate(-50%, -50%); white-space: nowrap; }
+  .dmg.kill { color: #ff7a5c; font-size: 18px; }
+
+  #vignette { position: absolute; left: 0; top: 0; right: 0; bottom: 0; opacity: 0; transition: opacity 0.25s ease; background: radial-gradient(ellipse at 50% 50%, rgba(190, 30, 20, 0) 45%, rgba(190, 30, 20, 0.55) 100%); }
+  #vignette.on { opacity: 1; }
+  #zoneTint { position: absolute; left: 0; top: 0; right: 0; bottom: 0; opacity: 0; transition: opacity 0.4s ease; box-shadow: inset 0 0 120px 30px rgba(255, 95, 50, 0.55); }
+  #zoneTint.on { opacity: 1; }
+
+  /* bottom bars */
+  #bottomLeft { position: absolute; left: 14px; bottom: 12px; width: 250px; max-width: 34vw; }
+  .barLine { display: flex; align-items: center; margin-bottom: 4px; }
+  .barLabel { width: 30px; font-size: 11px; color: #f0e0c4; text-shadow: 0 1px 3px #000; }
+  .bar { flex: 1; height: 12px; border-radius: 8px; background: rgba(10, 7, 4, 0.66); border: 1px solid rgba(240, 198, 106, 0.28); overflow: hidden; position: relative; }
+  .bar i { display: block; height: 100%; width: 100%; border-radius: 8px; transition: width 0.15s linear; }
+  #hpFill { background: linear-gradient(90deg, #d24a2b, #f0893c); }
+  #armorFill { background: linear-gradient(90deg, #3f7fc4, #8fd0ff); width: 0%; }
+  .bar em { position: absolute; left: 6px; top: 0; font-size: 9.5px; line-height: 12px; font-style: normal; color: #fff; text-shadow: 0 1px 2px #000; }
+
+  #weaponBox { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); text-align: center; min-width: 190px; }
+  #weaponName { font-size: 13px; color: #ffe9bd; text-shadow: 0 1px 4px #000; font-weight: 700; }
+  #weaponAmmo { font-size: 24px; font-weight: 700; color: #fff6e0; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9); line-height: 1.1; }
+  #weaponAmmo small { font-size: 14px; color: #d9c7a5; font-weight: 400; }
+  #weaponOther { font-size: 11px; color: #d4c3a2; text-shadow: 0 1px 3px #000; }
+  #weaponBox.plane { opacity: 0; }
+
+  /* touch controls */
+  #stickZone { position: absolute; left: 0; bottom: 0; width: 44%; height: 62%; display: none; pointer-events: auto; }
+  #lookZone { position: absolute; right: 0; top: 0; width: 58%; height: 74%; display: none; pointer-events: auto; }
+  body.touch #stickZone, body.touch #lookZone { display: block; }
+  #stickBase {
+    position: absolute; left: 96px; top: 0; width: 126px; height: 126px; margin: -63px 0 0 -63px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(20, 14, 8, 0.36) 0%, rgba(20, 14, 8, 0.18) 70%, rgba(20, 14, 8, 0.05) 100%);
+    border: 2px solid rgba(255, 230, 180, 0.42); opacity: 0; transition: opacity 0.15s ease; pointer-events: none;
+  }
+  #stickBase.on { opacity: 1; }
+  #stickBase::after { content: ''; position: absolute; left: 50%; top: 50%; width: 42%; height: 42%; margin: -21% 0 0 -21%; border-radius: 50%; border: 2px solid rgba(255, 230, 180, 0.25); }
+  #stickKnob {
+    position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%;
+    background: radial-gradient(circle at 36% 30%, #ffecc2, #d49a4c 70%, #a56d2a);
+    box-shadow: 0 5px 14px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(255, 240, 210, 0.45);
+  }
+  #touchBtns { position: absolute; right: 12px; bottom: 10px; width: 250px; height: 210px; display: none; pointer-events: none; }
+  body.touch #touchBtns { display: block; }
+  .tbtn {
+    position: absolute; pointer-events: auto; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    text-align: center; line-height: 1.15; font-weight: 700; color: #2a1a08;
+    background: radial-gradient(circle at 36% 30%, rgba(255, 238, 200, 0.95), rgba(206, 150, 70, 0.95));
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5), 0 0 0 2px rgba(255, 236, 190, 0.42); touch-action: none;
+  }
+  .tbtn:active, .tbtn.on { transform: scale(0.93); filter: brightness(1.12); }
+  .tbtn small { display: block; font-size: 10px; font-weight: 400; color: #4a3216; }
+  #btnFire { right: 14px; bottom: 20px; width: 104px; height: 104px; font-size: 18px; color: #fff4ea;
+    background: radial-gradient(circle at 36% 30%, #ff8d72, #d0432f 65%, #9c2a1e); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55), 0 0 0 3px rgba(255, 220, 190, 0.5); }
+  #btnReload { right: 130px; bottom: 22px; width: 58px; height: 58px; font-size: 14px; }
+  #btnHeal { right: 122px; bottom: 92px; width: 58px; height: 58px; font-size: 13px; background: radial-gradient(circle at 36% 30%, #b8f0c4, #5cb573 70%, #3b8a52); color: #123018; }
+  #btnJump { right: 28px; bottom: 138px; width: 58px; height: 58px; font-size: 14px; }
+  #btnSwap { right: 150px; bottom: 150px; width: 66px; height: 46px; border-radius: 14px; font-size: 12px; }
+  #dropBtn {
+    position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); pointer-events: auto;
+    padding: 14px 34px; border-radius: 99px; font-size: 19px; font-weight: 700; color: #fff4ea;
+    background: radial-gradient(circle at 36% 30%, #ff8d72, #d0432f 70%, #9c2a1e);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55), 0 0 0 3px rgba(255, 220, 190, 0.5); display: none;
+    animation: bob 0.9s infinite alternate ease-in-out;
+  }
+  @keyframes bob { from { transform: translateX(-50%) translateY(0); } to { transform: translateX(-50%) translateY(-6px); } }
+  #dropBtn.on { display: block; }
+  #planeHint {
+    position: absolute; left: 50%; top: 62px; transform: translateX(-50%); font-size: 13px; color: #fff2d8;
+    background: rgba(16, 11, 6, 0.6); padding: 5px 14px; border-radius: 10px; display: none; white-space: nowrap;
+  }
+  #planeHint.on { display: block; }
+  #regionTag {
+    position: absolute; left: 50%; top: 25%; transform: translateX(-50%); font-family: 'Battambang', serif;
+    font-size: 22px; color: #ffe9bd; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9); opacity: 0; transition: opacity 0.4s ease; white-space: nowrap;
+  }
+  #regionTag.on { opacity: 1; }
+  #toast {
+    position: absolute; left: 50%; bottom: 154px; transform: translateX(-50%); text-align: center;
+    background: rgba(16, 11, 6, 0.72); border: 1px solid rgba(240, 198, 106, 0.35); border-radius: 10px;
+    padding: 6px 14px; font-size: 13px; color: #ffeccc; opacity: 0; transition: opacity 0.25s ease; white-space: nowrap; max-width: 86vw;
+  }
+  #toast.on { opacity: 1; }
+  #healBar { position: absolute; left: 50%; bottom: 112px; width: 150px; height: 8px; margin-left: -75px; border-radius: 6px; background: rgba(0, 0, 0, 0.55); display: none; overflow: hidden; }
+  #healBar.on { display: block; }
+  #healBar i { display: block; height: 100%; width: 0%; background: #6fe08a; }
+
+  /* ---------------- end / pause ---------------- */
+  #endScreen, #pauseScreen {
+    position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 35; display: flex; align-items: center; justify-content: center;
+    background: rgba(10, 7, 4, 0.62);
+  }
+  #endScreen .panel { min-width: 300px; max-width: 460px; }
+  #endTitle { font-family: 'Battambang', serif; font-size: 40px; margin: 2px 0 4px; }
+  #endTitle.won { color: #ffe08a; text-shadow: 0 0 30px rgba(255, 180, 80, 0.55); }
+  #endTitle.lost { color: #ff8f78; }
+  #endSub { font-size: 14px; color: #ecdcc0; margin-bottom: 10px; }
+  #endStats { display: flex; justify-content: center; margin: 8px 0 12px; flex-wrap: wrap; }
+  #endStats .st { margin: 4px 8px; min-width: 82px; background: rgba(255, 240, 210, 0.07); border-radius: 10px; padding: 6px 10px; }
+  #endStats .st b { display: block; font-size: 22px; color: #fff3d6; }
+  #endStats .st span { font-size: 11px; color: #cdbb9a; }
+  #pauseScreen .panel { min-width: 250px; }
+  #btnAgain, #btnExit { margin: 8px 5px 0; }
+
+  #rotateHint { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: #150f09; text-align: center; padding: 20px; font-size: 16px; color: var(--gold2); }
+  #diag {
+    position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 80; display: none; max-height: 45%; overflow: auto;
+    background: rgba(120, 14, 8, 0.92); color: #fff; font: 12px/1.45 monospace; padding: 8px 10px; border-radius: 8px; white-space: pre-wrap; word-break: break-word;
+  }
+  @media (orientation: portrait) and (max-width: 700px) {
+    #rotateHint { display: flex; }
+  }
+  @media (max-height: 430px) {
+    #titleScreen .logo { font-size: 34px; }
+    #titleScreen .tag { margin: 4px 0 8px; font-size: 12px; }
+    #titleScreen .btn.big { padding: 9px 24px; font-size: 16px; margin: 3px 5px; }
+    .panel { padding: 12px 16px; }
+    .panel h2 { font-size: 18px; }
+    .panel p, .panel li { font-size: 12.5px; line-height: 1.5; }
+    #miniWrap { width: 108px; height: 108px; }
+    #miniTools { right: 124px; }
+    #endTitle { font-size: 30px; }
+    #touchBtns { width: 228px; height: 190px; }
+    #btnFire { width: 92px; height: 92px; bottom: 12px; right: 10px; }
+    #btnReload { right: 114px; bottom: 14px; }
+    #btnHeal { right: 110px; bottom: 80px; }
+    #btnJump { right: 22px; bottom: 118px; }
+    #btnSwap { right: 136px; bottom: 134px; }
+  }
+  @media (max-width: 560px) {
+    #bottomLeft { width: 170px; }
+    body.touch #bottomLeft { bottom: 136px; width: 150px; max-width: 30vw; }
+    #weaponBox { bottom: 6px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<!-- ======================= TITLE ======================= -->
+<div id="titleScreen">
+  <div class="badge">ហ្គេមថ្មីដើម · v1.0</div>
+  <div class="logo">អង្គរ រ៉ូយ៉ល់<small>ANGKOR ROYALE</small></div>
+  <div class="tag">ចុះចតលើដីខ្មែរ · ប្រមូលអាវុធ · ឈ្នះជាអ្នកចុងក្រោយ</div>
+  <div class="actions">
+    <button id="btnSolo" class="btn big">លេងជាមួយបុត (៣០ នាក់)</button>
+    <button id="btnOnline" class="btn big blue">លេង Online ជាមួយមិត្ត</button>
+    <button id="btnHelp" class="btn ghost">របៀបលេង / Controls</button>
+  </div>
+  <div class="foot">ហ្គេមថ្មីដើម មិនមែនហ្គេម Free Fire ទេ · ផ្ទះខ្មែរ ប្រាសាទ ភូមិ វាលស្រែ និងដើមត្នោត</div>
+</div>
+
+<!-- ======================= HELP ======================= -->
+<div id="helpPanel" class="overlay hidden">
+  <div class="panel">
+    <h2>របៀបលេង</h2>
+    <div class="rule">
+      <p><b>គោលដៅ៖</b> យន្តហោះហោះកាត់ផែនទីខ្មែរ។ ចុច <b>ចុះចត</b> ពេលណាក៏បាន។ ប្រមូលអាវុធ គ្រាប់ ថ្នាំ និងអាវក្រោះ ហើយបាញ់កម្ចាត់ ២៩ នាក់ទៀត។ រង្វង់សុវត្ថិភាពបិទបន្តិចម្តងៗ — នៅក្រៅរង្វង់ អ្នកខូចឈាម។ នៅសល់ម្នាក់គត់ = ឈ្នះ។</p>
+      <h3>Controls · ទូរស័ព្ទ</h3>
+      <ul>
+        <li>ស្ទិកឆ្វេង = ដើរ · អូសអេក្រង់ខាងស្តាំ = បង្វិលមើល</li>
+        <li><b>បាញ់</b> = បាញ់ (មានជំនួយតម្រង់ដោយស្វ័យប្រវត្តិ) · <b>ដាក់គ្រាប់</b> · <b>ព្យាបាល</b> · <b>លោត</b> · <b>ប្តូរ</b> = ប្តូរកាំភ្លើង</li>
+      </ul>
+      <h3>Controls · កុំព្យូទ័រ</h3>
+      <ul>
+        <li>W A S D ដើរ · ចុចលើអេក្រង់ = ចាប់កណ្តុរ (ឬអូសកណ្តុរ) ដើម្បីមើល · Click = បាញ់</li>
+        <li>R ដាក់គ្រាប់ · F ព្យាបាល · Space លោត · Q ប្តូរ · E ចុះចត · P / Esc ផ្អាក · M សំឡេង</li>
+      </ul>
+      <h3>អាវុធ</h3>
+      <p>កាំភ្លើងខ្លី · កាំភ្លើងលឿន · កាំភ្លើងបាញ់ផ្ទាត់ · កាំភ្លើងវែង · កាំភ្លើងឆ្ងាយ — ពណ៌ស = ធម្មតា, ខៀវ = កម្រ, ស្វាយ = កម្រខ្លាំង (កម្លាំងខ្លាំងជាង)។</p>
+      <h3>Online</h3>
+      <p>ម្នាក់បង្កើតបន្ទប់ → បានលេខកូដ ៤ តួ → មិត្តវាយលេខកូដនោះដើម្បីចូល (រហូតដល់ ៨ នាក់)។ បុតបំពេញរហូត ៣០ នាក់។ ត្រូវការ internet។</p>
+      <p class="tiny">ហ្គេមនេះបង្កើតថ្មី (code, ផែនទី, ផ្ទះខ្មែរ, តួអង្គ)។ ប្រើ three.js r160 (MIT) និង PeerJS 1.3.2 (MIT)។ គ្មាន asset ពី Free Fire ទេ។</p>
+    </div>
+    <button id="btnHelpClose" class="btn">បិទ</button>
+  </div>
+</div>
+
+<!-- ======================= ONLINE ======================= -->
+<div id="onlinePanel" class="overlay hidden">
+  <div class="panel">
+    <h2>លេង Online ជាមួយមិត្ត</h2>
+    <div class="row">
+      <label class="tiny" for="playerName">ឈ្មោះអ្នកលេង</label>
+      <input id="playerName" type="text" maxlength="14" value="អ្នកលេង" />
+    </div>
+    <div id="onlineSetup">
+      <div class="row">
+        <button id="btnCreate" class="btn blue">បង្កើតបន្ទប់ថ្មី</button>
+      </div>
+      <div class="row">
+        <input id="joinCode" type="text" maxlength="4" placeholder="កូដ" autocomplete="off" autocapitalize="characters" />
+        <button id="btnJoin" class="btn">ចូលរួម</button>
+      </div>
+      <p class="tiny">បង្កើតបន្ទប់ → ប្រាប់លេខកូដទៅមិត្ត → គាត់វាយកូដ ហើយចុច “ចូលរួម”។ បុត ២៩ នាក់នឹងបំពេញហ្គេម។</p>
+    </div>
+    <div id="lobbyBox" class="hidden">
+      <div class="tiny">លេខកូដបន្ទប់</div>
+      <div id="lobbyCode">----</div>
+      <div id="lobbyStatus">កំពុងភ្ជាប់…</div>
+      <ul id="lobbyList"></ul>
+      <div>
+        <button id="btnStartRoom" class="btn big hidden">ចាប់ផ្ដើមលេង</button>
+        <button id="btnLeaveRoom" class="btn ghost">ចាកចេញ</button>
+      </div>
+    </div>
+    <p id="onlineNote" class="tiny"></p>
+    <button id="onlineClose" class="btn ghost">ត្រឡប់ក្រៅ</button>
+  </div>
+</div>
+
+<!-- ======================= HUD ======================= -->
+<div id="hud" class="hidden">
+  <div id="zoneTint"></div>
+  <div id="vignette"></div>
+
+  <div class="topLeft">
+    <div class="pill"><b id="statAlive">30</b><span>នៅសល់</span></div>
+    <div class="pill"><b id="statKills">0</b><span>សម្លាប់</span></div>
+  </div>
+  <div id="zoneBar">
+    <div id="zoneTimer">រង្វង់បិទក្នុង 0:26</div>
+    <div id="zoneWarn">⚠ អ្នកនៅក្រៅរង្វង់! រត់ចូលវិញ</div>
+  </div>
+
+  <div id="miniWrap"><canvas id="minimap" width="264" height="264"></canvas></div>
+  <div id="miniTools">
+    <button id="btnMute" class="iconBtn" title="សំឡេង">🔊</button>
+    <button id="btnPause" class="iconBtn" title="ផ្អាក">⏸</button>
+  </div>
+
+  <div id="killFeed"></div>
+  <div id="crosshair"><i></i><i></i><i></i><i></i><em></em></div>
+  <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
+  <div id="dmgLayer"></div>
+  <div id="regionTag"></div>
+  <div id="planeHint">ចុច “ចុះចត” ដើម្បីលោតចេញពីយន្តហោះ</div>
+
+  <div id="bottomLeft">
+    <div class="barLine"><span class="barLabel">ឈាម</span><div class="bar"><i id="hpFill"></i><em id="hpText">100</em></div></div>
+    <div class="barLine"><span class="barLabel">អាវ</span><div class="bar"><i id="armorFill"></i><em id="armorText">0</em></div></div>
+  </div>
+  <div id="weaponBox">
+    <div id="weaponName">កាំភ្លើងខ្លី</div>
+    <div id="weaponAmmo">12 <small>/ 24</small></div>
+    <div id="weaponOther">ថ្នាំ 1 · ប្តូរ: —</div>
+  </div>
+
+  <div id="stickZone"><div id="stickBase"><i id="stickKnob"></i></div></div>
+  <div id="lookZone"></div>
+  <div id="touchBtns">
+    <button id="btnFire" class="tbtn">បាញ់</button>
+    <button id="btnReload" class="tbtn">ដាក់<small>គ្រាប់</small></button>
+    <button id="btnHeal" class="tbtn">ព្យាបាល</button>
+    <button id="btnJump" class="tbtn">លោត</button>
+    <button id="btnSwap" class="tbtn">ប្តូរ</button>
+  </div>
+  <button id="dropBtn">ចុះចត!</button>
+  <div id="healBar"><i id="healFill"></i></div>
+  <div id="toast"></div>
+</div>
+
+<!-- ======================= END / PAUSE ======================= -->
+<div id="endScreen" class="overlay hidden">
+  <div class="panel">
+    <div id="endTitle">ជ័យជម្នះ!</div>
+    <div id="endSub"></div>
+    <div id="endStats"></div>
+    <button id="btnAgain" class="btn big">លេងម្តងទៀត</button>
+    <button id="btnExit" class="btn ghost">ត្រឡប់ក្រៅ</button>
+  </div>
+</div>
+
+<div id="pauseScreen" class="overlay hidden">
+  <div class="panel">
+    <h2>ផ្អាកលេង</h2>
+    <div class="row">
+      <button id="btnResume" class="btn big">បន្តលេង</button>
+    </div>
+    <div class="row">
+      <button id="btnMute2" class="btn ghost">សំឡេង: បើក</button>
+      <button id="btnExitPause" class="btn red">ចាកចេញ</button>
+    </div>
+  </div>
+</div>
+
+<div id="rotateHint">សូមបង្វិលទូរស័ព្ទឱ្យផ្ដេក<br /><small>Rotate your phone to landscape</small></div>
+<div id="diag"></div>
+
+<script src="./engine.js"></script>
+<script src="./vendor/peerjs.min.js"></script>
+<script type="module" src="./src/main.js?v=1"></script>
+</body>
+</html>

@@ -1163,7 +1163,7 @@ function boot() {
   app.cam.yaw = Math.atan2(PLANE.dx, PLANE.dz);
   engine = new GameEngine({
     step: 1 / 60,
-    maxSteps: 4,
+    maxSteps: 6,
     update: function (dt) {
       if (app.paused) return;
       if (app.screen === 'game') {

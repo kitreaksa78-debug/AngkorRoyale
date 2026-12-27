@@ -25,38 +25,92 @@ export function createRenderer(canvas, map) {
   scene.fog = new THREE.Fog(0xead8b4, 150, 520);
   var camera = new THREE.PerspectiveCamera(64, 16 / 9, 0.1, 1600);
   camera.position.set(190, 26, 100);
-  scene.add(new THREE.HemisphereLight(0xdcecff, 0x7d6a48, 1.45));
-  var sun = new THREE.DirectionalLight(0xffe0b2, 2.1);
+  scene.add(new THREE.HemisphereLight(0xd6e6ff, 0x6e5c3e, 1.02));
+  var sun = new THREE.DirectionalLight(0xffdfae, 2.45);
   sun.position.copy(LIGHT_DIR).multiplyScalar(120);
   scene.add(sun);
+  /* cool rim light from the side opposite the sun: gives walls and characters form */
+  var rim = new THREE.DirectionalLight(0x9dbfe8, 0.42);
+  rim.position.set(LIGHT_DIR.x * -90, 34, LIGHT_DIR.z * -70);
+  scene.add(rim);
   var grid = makeGrid(map.colliders);
 
-  /* ---- sky dome ---- */
+  /* ---- cloud layer texture (tileable CPU fbm baked once, sampled in the sky shader) ---- */
+  function makeCloudTexture() {
+    var N = 512, cv = document.createElement('canvas'); cv.width = N; cv.height = N;
+    var cx = cv.getContext('2d'), img = cx.createImageData(N, N), d = img.data;
+    var seed = 987654321;
+    function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+    var sizes = [4, 8, 16, 32, 64], grids = [], gi, i;
+    for (gi = 0; gi < sizes.length; gi++) { var g = new Float32Array(sizes[gi] * sizes[gi]); for (i = 0; i < g.length; i++) g[i] = rnd(); grids.push(g); }
+    function samp(g, n, u, v) {
+      var x = u * n, y = v * n, x0 = Math.floor(x), y0 = Math.floor(y);
+      var fx = x - x0, fy = y - y0; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+      var xa = ((x0 % n) + n) % n, xb = (xa + 1) % n, ya = ((y0 % n) + n) % n, yb = (ya + 1) % n;
+      var a = g[ya * n + xa], b = g[ya * n + xb], c = g[yb * n + xa], e = g[yb * n + xb];
+      var top = a + (b - a) * fx, bot = c + (e - c) * fx;
+      return top + (bot - top) * fy;
+    }
+    for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
+      var u = x / N, v = y / N, r = 0, amp = 0.5, tot = 0;
+      for (gi = 0; gi < sizes.length; gi++) { r += amp * samp(grids[gi], sizes[gi], u, v); tot += amp; amp *= 0.52; }
+      r /= tot;
+      var det = (samp(grids[4], 64, u * 2, v * 2) * 0.6 + samp(grids[3], 32, u * 3, v * 3) * 0.4);
+      var o = (y * N + x) * 4;
+      d[o] = Math.max(0, Math.min(255, Math.round(r * 255)));
+      d[o + 1] = Math.max(0, Math.min(255, Math.round(det * 255)));
+      d[o + 2] = 0; d[o + 3] = 255;
+    }
+    cx.putImageData(img, 0, 0);
+    var t = new THREE.CanvasTexture(cv);
+    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+    return t;
+  }
+  var cloudTex = makeCloudTexture();
+
+  /* ---- sky dome: gradient + sun glare + drifting clouds ---- */
   var skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: {
-      top: { value: new THREE.Color(0x3d7fd6) }, horizon: { value: new THREE.Color(0xffd9a0) },
-      sunDir: { value: LIGHT_DIR.clone() }, sunCol: { value: new THREE.Color(0xfff1c9) }
+      top: { value: new THREE.Color(0x2e6fd0) }, horizon: { value: new THREE.Color(0xffd39a) },
+      sunDir: { value: LIGHT_DIR.clone() }, sunCol: { value: new THREE.Color(0xfff1c9) }, uTime: { value: 0 }, uClouds: { value: cloudTex }
     },
     vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'varying vec3 vDir; uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; uniform vec3 sunCol;' +
-      'void main(){ vec3 d = normalize(vDir); float h = clamp(d.y, 0.0, 1.0); vec3 c = mix(horizon, top, pow(h, 0.55));' +
-      ' float s = max(dot(d, normalize(sunDir)), 0.0); c += sunCol * pow(s, 420.0) * 2.0 + sunCol * pow(s, 10.0) * 0.22;' +
-      ' gl_FragColor = vec4(c, 1.0); }'
+    fragmentShader: [
+      'varying vec3 vDir; uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; uniform vec3 sunCol; uniform float uTime; uniform sampler2D uClouds;',
+      'void main(){',
+      '  vec3 d = normalize(vDir); float h = clamp(d.y, 0.0, 1.0);',
+      '  vec3 c = mix(horizon, top, pow(h, 0.52));',
+      '  float s = max(dot(d, normalize(sunDir)), 0.0);',
+      '  c += sunCol * pow(s, 480.0) * 2.2 + sunCol * pow(s, 12.0) * 0.30;',
+      '  if (d.y > 0.015) {',
+      '    vec2 cp = d.xz / max(d.y, 0.06) * 0.42 + vec2(uTime * 0.004, uTime * 0.0015);',
+      '    vec2 ct = texture2D(uClouds, cp).rg;',
+      '    float dens = smoothstep(0.46, 0.70, ct.x * 0.85 + ct.y * 0.22);',
+      '    float mask = smoothstep(0.02, 0.22, d.y);',
+      '    vec3 cDark = vec3(0.60, 0.65, 0.74);',
+      '    vec3 cLit = vec3(1.0, 0.97, 0.93) + sunCol * pow(s, 6.0) * 0.35;',
+      '    float lit = clamp(0.52 + (ct.y - 0.5) * 1.1 + s * 0.4, 0.0, 1.0);',
+      '    c = mix(c, mix(cDark, cLit, lit), dens * mask * 0.93);',
+      '  }',
+      '  c = mix(c, horizon * 1.05, (1.0 - h) * (1.0 - h) * 0.35);',
+      '  gl_FragColor = vec4(c, 1.0); }'
+    ].join('\n')
   });
-  var sky = new THREE.Mesh(new THREE.SphereGeometry(900, 20, 12), skyMat);
+  var sky = new THREE.Mesh(new THREE.SphereGeometry(900, 24, 14), skyMat);
   sky.frustumCulled = false; sky.renderOrder = -10;
   scene.add(sky);
 
-  /* ---- procedural detail texture (value noise, world-space mapped on every material) ---- */
+  /* ---- procedural detail texture: R = multi-octave grain, G = grass blades, B = speckle ---- */
   function makeDetailTexture() {
-    var N = 256, cv = document.createElement('canvas'); cv.width = N; cv.height = N;
+    var N = 512, cv = document.createElement('canvas'); cv.width = N; cv.height = N;
     var cx = cv.getContext('2d'), img = cx.createImageData(N, N), d = img.data;
     var seed = 1337;
     function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
-    var G1 = 64, g1 = new Float32Array(G1 * G1), G2 = 16, g2 = new Float32Array(G2 * G2), i;
+    var G1 = 128, g1 = new Float32Array(G1 * G1), G2 = 32, g2 = new Float32Array(G2 * G2), G3 = 8, g3 = new Float32Array(G3 * G3), i;
     for (i = 0; i < G1 * G1; i++) g1[i] = rnd();
     for (i = 0; i < G2 * G2; i++) g2[i] = rnd();
+    for (i = 0; i < G3 * G3; i++) g3[i] = rnd();
     function samp(g, n, u, v) {
       var x = u * n, y = v * n, x0 = Math.floor(x), y0 = Math.floor(y);
       var fx = x - x0, fy = y - y0; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
@@ -67,38 +121,65 @@ export function createRenderer(canvas, map) {
     }
     for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
       var u = x / N, v = y / N;
-      var val = samp(g2, G2, u, v) * 0.42 + samp(g1, G1, u, v) * 0.36 + (0.10 + 0.5 * rnd()) * 0.22;
-      var v8 = Math.max(0, Math.min(255, Math.round(val * 255)));
-      var o = (y * N + x) * 4; d[o] = v8; d[o + 1] = v8; d[o + 2] = v8; d[o + 3] = 255;
+      /* R: organic multi-octave grain (tileable because every grid wraps) */
+      var r = samp(g3, G3, u, v) * 0.34 + samp(g2, G2, u, v) * 0.28 + samp(g1, G1, u, v) * 0.24 + rnd() * 0.14;
+      /* G: fine horizontal streaks, reads as grass blades / wood fibres after triplanar stretch */
+      var gb = samp(g1, G1, u * 1.0, v * 0.25) * 0.5 + samp(g2, G2, u * 2.0, v * 0.5 + 0.3) * 0.3 + rnd() * 0.2;
+      /* B: high frequency speckle (small stones, straw bits) */
+      var b = samp(g1, G1, u * 2.0 + 0.37, v * 2.0 + 0.61) * 0.6 + rnd() * 0.4;
+      var cR = Math.max(0, Math.min(255, Math.round(r * 255)));
+      var cG = Math.max(0, Math.min(255, Math.round(gb * 255)));
+      var cB = Math.max(0, Math.min(255, Math.round(b * 255)));
+      var o = (y * N + x) * 4; d[o] = cR; d[o + 1] = cG; d[o + 2] = cB; d[o + 3] = 255;
     }
     cx.putImageData(img, 0, 0);
     var t = new THREE.CanvasTexture(cv);
     t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 4;
     return t;
   }
   var detailTex = makeDetailTexture();
-  function textured(mat, strength, scale) {
+  var texMats = [];
+  /* Triplanar detail + bump on a Lambert/Phong material using world position and world normal. */
+  function textured(mat, strength, scale, bump, water) {
     mat.onBeforeCompile = function (shader) {
+      var us = { value: strength }, uc = { value: scale }, ub = { value: bump || 0 }, ut = { value: 0 };
+      mat.userData.us = us; mat.userData.uc = uc; mat.userData.ub = ub; mat.userData.ut = ut;
+      texMats.push(mat);
       shader.uniforms.uDetail = { value: detailTex };
-      shader.uniforms.uStrength = { value: strength };
-      shader.uniforms.uScale = { value: scale };
+      shader.uniforms.uStrength = us;
+      shader.uniforms.uScale = uc;
+      shader.uniforms.uBump = ub;
+      shader.uniforms.uTime = ut;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWNrm = mat3(modelMatrix) * objectNormal;');
+      var tri = 'vec3 wnA = abs(vWNrm); vec2 duvA = (wnA.y > 0.6) ? vWPos.xz : ((wnA.x > wnA.z) ? vWPos.zy : vWPos.xy);';
+      var shift = water ? ' duvA += vec2(sin(vWPos.z * 0.35 + uTime * 1.3), cos(vWPos.x * 0.28 + uTime * 1.1)) * 0.55;' : '';
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D uDetail;\nuniform float uStrength;\nuniform float uScale;\nvarying vec3 vWPos;\nvarying vec3 vWNrm;')
-        .replace('#include <color_fragment>', '#include <color_fragment>\n{ vec3 wn = abs(vWNrm); vec2 duv = (wn.y > 0.6) ? vWPos.xz : ((wn.x > wn.z) ? vWPos.zy : vWPos.xy); float g1 = texture2D(uDetail, duv * uScale).r; float g2 = texture2D(uDetail, duv * uScale * 0.23 + 0.37).r; float gg = g1 * 0.55 + g2 * 0.45; diffuseColor.rgb *= 1.0 + (gg - 0.5) * uStrength; }');
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uDetail;\nuniform float uStrength;\nuniform float uScale;\nuniform float uBump;\nuniform float uTime;\nvarying vec3 vWPos;\nvarying vec3 vWNrm;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + tri + shift +
+          ' vec3 arDA = texture2D(uDetail, duvA * uScale).rgb; vec3 arDB = texture2D(uDetail, duvA * uScale * 0.21 + 0.37).rgb;' +
+          ' float arH0 = arDA.r;' +
+          ' float arG = (arDA.r * 0.5 + arDB.r * 0.5) * 0.46 + (arDA.g * 0.6 + arDB.g * 0.4) * 0.34 + (arDA.b * 0.55 + arDB.b * 0.45) * 0.20;' +
+          ' diffuseColor.rgb *= 1.0 + (arG - 0.5) * uStrength;')
+        .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n' +
+          ' float arE = 0.075;' +
+          ' float arHx = texture2D(uDetail, (duvA + vec2(arE, 0.0)) * uScale).r; float arHy = texture2D(uDetail, (duvA + vec2(0.0, arE)) * uScale).r;' +
+          ' float arDX = (arH0 - arHx) / arE; float arDY = (arH0 - arHy) / arE; vec3 arGW;' +
+          ' if (wnA.y > 0.6) arGW = vec3(arDX, 0.0, arDY); else if (wnA.x > wnA.z) arGW = vec3(0.0, arDY, arDX); else arGW = vec3(arDX, arDY, 0.0);' +
+          ' normal = normalize(normal + (viewMatrix * vec4(arGW * uBump, 0.0)).xyz);');
     };
-    mat.customProgramCacheKey = function () { return 'ar-tex-' + strength + '-' + scale; };
+    mat.customProgramCacheKey = function () { return 'ar-tex-v3-' + strength + '-' + scale + '-' + (bump || 0) + '-' + (water ? 1 : 0); };
     return mat;
   }
 
   /* ---- static world ---- */
   var wg = buildWorldGeometry(map);
-  var land = new THREE.Mesh(wg.land, textured(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.62, 0.17));
+  var land = new THREE.Mesh(wg.land, textured(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.95, 0.24, 0.030, false));
   land.matrixAutoUpdate = false; land.frustumCulled = false;
   scene.add(land);
-  var waterMat = textured(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.88 }), 0.4, 0.1);
+  var waterMat = textured(new THREE.MeshPhongMaterial({ vertexColors: true, transparent: true, opacity: 0.86, specular: 0xa9c8e8, shininess: 72 }), 0.5, 0.14, 0.075, true);
   var water = new THREE.Mesh(wg.water, waterMat);
   water.frustumCulled = false;
   scene.add(water);
@@ -483,6 +564,11 @@ export function createRenderer(canvas, map) {
   function zoneMatOffset(t) {
     zoneTex.offset.x = -t * 0.06;
     water.position.y = Math.sin(t * 0.9) * 0.008;
+    skyMat.uniforms.uTime.value = t;
+    for (var mi = 0; mi < texMats.length; mi++) {
+      var ud = texMats[mi].userData;
+      if (ud && ud.ut) ud.ut.value = t;
+    }
   }
 
   function getState() {
