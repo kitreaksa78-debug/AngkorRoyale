@@ -148,8 +148,8 @@ func _normalize_height(node: Node3D, target_h: float, ground_it: bool = true) ->
 	var found := false
 	for child in _get_all_meshes(node):
 		var aabb: AABB = child.get_aabb()
-		var t: Transform3D = node.global_transform.affine_inverse() * child.global_transform
-		var corners := [
+		var t: Transform3D = node.transform.affine_inverse() * child.transform
+		var corners: Array[Vector3] = [
 			t * aabb.position,
 			t * (aabb.position + Vector3(aabb.size.x, 0, 0)),
 			t * (aabb.position + Vector3(0, aabb.size.y, 0)),
@@ -157,11 +157,11 @@ func _normalize_height(node: Node3D, target_h: float, ground_it: bool = true) ->
 			t * (aabb.position + aabb.size),
 		]
 		for c in corners:
-			min_y = min(min_y, c.y)
-			max_y = max(max_y, c.y)
+			min_y = minf(min_y, c.y)
+			max_y = maxf(max_y, c.y)
 			found = true
 	if found and (max_y - min_y) > 0.01:
-		var s := target_h / (max_y - min_y)
+		var s: float = target_h / (max_y - min_y)
 		node.scale *= s
 		if ground_it:
 			node.position.y -= min_y * s
@@ -398,8 +398,8 @@ func _update_player(delta: float) -> void:
 
 	var forward := Vector3(-sin(yaw), 0, -cos(yaw))
 	var right := Vector3(cos(yaw), 0, -sin(yaw))
-	var dir := (right * move_in.x - forward * move_in.y).normalized() if move_in.length() > 0.05 else Vector3.ZERO
-	var speed := 3.4 if is_crouching else (8.4 if move_in.y < -0.6 and not is_ads else 5.8)
+	var dir: Vector3 = (right * move_in.x - forward * move_in.y).normalized() if move_in.length() > 0.05 else Vector3.ZERO
+	var speed: float = 3.4 if is_crouching else (8.4 if move_in.y < -0.6 and not is_ads else 5.8)
 
 	player.velocity.x = dir.x * speed
 	player.velocity.z = dir.z * speed
@@ -457,16 +457,17 @@ func _fire_weapon() -> void:
 	var hit_head := false
 
 	for p in range(w["pellets"]):
-		var d := (fwd + Vector3(rng.randf_range(-spread, spread), rng.randf_range(-spread, spread), 0)).normalized()
+		var d: Vector3 = (fwd + Vector3(rng.randf_range(-spread, spread), rng.randf_range(-spread, spread), 0.0)).normalized()
 		var q := PhysicsRayQueryParameters3D.create(origin, origin + d * 180.0)
 		q.exclude = [player.get_rid()]
-		var res := space.intersect_ray(q)
+		var res: Dictionary = space.intersect_ray(q)
 		if not res.is_empty():
-			last_end = res.position
-			var collider = res.collider
+			last_end = res["position"]
+			var collider = res["collider"]
 			for b in bots:
 				if b["alive"] and b["node"] == collider:
-					var is_head: bool = (res.position.y - b["node"].global_position.y) > 1.38
+					var hit_pos: Vector3 = res["position"]
+					var is_head: bool = (hit_pos.y - b["node"].global_position.y) > 1.38
 					var dmg: float = w["damage"] * (w["hs"] if is_head else 1.0)
 					b["hp"] -= dmg
 					hit_any = true
@@ -535,7 +536,7 @@ func _update_bots(delta: float) -> void:
 			move_target = Vector3.ZERO
 		elif dist < 52.0:
 			node.look_at(Vector3(player.global_position.x, node.global_position.y, player.global_position.z), Vector3.UP)
-			var strafe_vec := Vector3(-to_player.z, 0, to_player.x).normalized() * b["strafe"]
+			var strafe_vec: Vector3 = Vector3(-to_player.z, 0, to_player.x).normalized() * float(b["strafe"])
 			if dist > 26.0:
 				move_target = player.global_position + strafe_vec * 4.0
 			else:
@@ -785,7 +786,7 @@ func _update_hud() -> void:
 			zone_label.modulate = Color(1.0, 0.42, 0.34)
 	if weapon_label:
 		var w: Dictionary = WEAPONS[weapon_idx]
-		var st := "RELOADING..." if reload_timer > 0.0 else "%d / %d" % [ammo[weapon_idx], reserve[weapon_idx]]
+		var st: String = "RELOADING..." if reload_timer > 0.0 else "%d / %d" % [ammo[weapon_idx], reserve[weapon_idx]]
 		weapon_label.text = "%s   %s" % [w["name"], st]
 	if hp_bar:
 		hp_bar.size.x = 296.0 * (hp / 100.0)

@@ -81,9 +81,10 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
 
-      - name: Import .glb 3D assets
+      - name: Import .glb 3D assets & verify GDScript
         run: |
           /tmp/godot-bin/godot --headless --path godot --import --quit
+          /tmp/godot-bin/godot --headless --path godot --check-only --script res://scripts/game_main.gd
 
       - name: Export High-3D Android APK
         run: |
