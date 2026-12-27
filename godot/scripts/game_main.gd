@@ -18,7 +18,7 @@ const BOT_MODELS := ["char_soldier.glb", "char_girl.glb"]
 
 # Match state
 var match_active := true
-var alive_count := 12
+var alive_count: int = 21
 var kills := 0
 var hp := 100.0
 var armor := 60.0
@@ -51,8 +51,8 @@ var joy_radius := 85.0
 # World / Zone / Bots
 var bots: Array[Dictionary] = []
 var zone_mesh: MeshInstance3D
-var zone_radius := 95.0
-var zone_delay := 18.0
+var zone_radius: float = 220.0
+var zone_delay: float = 24.0
 var zone_elapsed := 0.0
 var zone_dmg_timer := 0.0
 var rng := RandomNumberGenerator.new()
@@ -80,7 +80,7 @@ func _ready() -> void:
 	_build_arena()
 	_setup_zone()
 	_spawn_player()
-	_spawn_bots(11)
+	_spawn_bots(20)
 	_build_hud()
 	_update_hud()
 
@@ -91,8 +91,8 @@ func _setup_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.24, 0.44, 0.78)
-	sky_mat.sky_horizon_color = Color(0.95, 0.80, 0.58)
+	sky_mat.sky_top_color = Color(0.14, 0.36, 0.78)
+	sky_mat.sky_horizon_color = Color(0.86, 0.66, 0.42)
 	sky_mat.ground_horizon_color = Color(0.76, 0.64, 0.46)
 	sky_mat.ground_bottom_color = Color(0.28, 0.24, 0.16)
 	sky_mat.sun_angle_max = 18.0
@@ -101,26 +101,26 @@ func _setup_environment() -> void:
 
 	# Cinematic High-3D settings: ACES Tonemapping, Glow/Bloom, Fog
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.12
+	env.tonemap_exposure = 0.90
 	env.glow_enabled = true
-	env.glow_intensity = 0.45
-	env.glow_bloom = 0.18
+	env.glow_intensity = 0.24
+	env.glow_bloom = 0.06
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.92, 0.82, 0.66)
-	env.fog_density = 0.0042
+	env.fog_density = 0.0022
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.65
+	env.ambient_light_energy = 0.55
 	we.environment = env
 	add_child(we)
 
 	# Golden-Hour Directional Sun with Soft Shadows
 	var sun := DirectionalLight3D.new()
 	sun.light_color = Color(1.0, 0.86, 0.64)
-	sun.light_energy = 2.05
+	sun.light_energy = 1.75
 	sun.shadow_enabled = true
-	sun.shadow_bias = 0.04
-	sun.shadow_normal_bias = 1.4
-	sun.directional_shadow_max_distance = 135.0
+	sun.shadow_bias = 0.08
+	sun.shadow_normal_bias = 2.2
+	sun.directional_shadow_max_distance = 180.0
 	sun.rotation_degrees = Vector3(-28.0, 52.0, 0.0)
 	add_child(sun)
 
@@ -167,6 +167,41 @@ func _normalize_height(node: Node3D, target_h: float, ground_it: bool = true) ->
 			node.position.y -= min_y * s
 
 
+func _normalize_max_dim(node: Node3D, target_len: float) -> void:
+	var min_v := Vector3(1e9, 1e9, 1e9)
+	var max_v := Vector3(-1e9, -1e9, -1e9)
+	var found := false
+	for child in _get_all_meshes(node):
+		var aabb: AABB = child.get_aabb()
+		var t: Transform3D = node.transform.affine_inverse() * child.transform
+		var corners: Array[Vector3] = [
+			t * aabb.position,
+			t * (aabb.position + Vector3(aabb.size.x, 0, 0)),
+			t * (aabb.position + Vector3(0, aabb.size.y, 0)),
+			t * (aabb.position + Vector3(0, 0, aabb.size.z)),
+			t * (aabb.position + aabb.size),
+		]
+		for c in corners:
+			min_v.x = minf(min_v.x, c.x)
+			min_v.y = minf(min_v.y, c.y)
+			min_v.z = minf(min_v.z, c.z)
+			max_v.x = maxf(max_v.x, c.x)
+			max_v.y = maxf(max_v.y, c.y)
+			max_v.z = maxf(max_v.z, c.z)
+			found = true
+	if found:
+		var sz: Vector3 = max_v - min_v
+		var biggest: float = maxf(sz.x, maxf(sz.y, sz.z))
+		if biggest > 0.001:
+			var s: float = target_len / biggest
+			node.scale = Vector3.ONE * s
+			var center: Vector3 = (min_v + max_v) * 0.5
+			node.position = -center * s
+			# Rotate barrel forward (-Z) if model is built along X axis
+			if sz.x > sz.z:
+				node.rotation.y = PI * 0.5
+
+
 func _get_all_meshes(node: Node) -> Array[MeshInstance3D]:
 	var arr: Array[MeshInstance3D] = []
 	if node is MeshInstance3D:
@@ -177,13 +212,13 @@ func _get_all_meshes(node: Node) -> Array[MeshInstance3D]:
 
 
 func _build_arena() -> void:
-	# Ground plane with collision
+	# 1. Massive 600m x 600m Island Ground + Collision
 	var ground_body := StaticBody3D.new()
 	var g_mesh := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(240, 240)
+	plane.size = Vector2(600.0, 600.0)
 	g_mesh.mesh = plane
-	g_mesh.material_override = _make_pbr_mat(Color(0.32, 0.41, 0.23), 0.9, 0.0)
+	g_mesh.material_override = _make_pbr_mat(Color(0.31, 0.42, 0.21), 0.92, 0.0)
 	ground_body.add_child(g_mesh)
 	var g_col := CollisionShape3D.new()
 	var g_shape := WorldBoundaryShape3D.new()
@@ -191,32 +226,84 @@ func _build_arena() -> void:
 	ground_body.add_child(g_col)
 	add_child(ground_body)
 
-	# Central Angkor Sandstone Temple Landmark
-	var sandstone := _make_pbr_mat(Color(0.62, 0.53, 0.40), 0.85, 0.04)
-	_add_box_obstacle(Vector3(0, 2.0, 8), Vector3(14, 4, 14), sandstone)
-	_add_box_obstacle(Vector3(0, 6.5, 8), Vector3(6.5, 5, 6.5), sandstone)
+	# 2. Outer Turquoise Water / Moat surrounding the island
+	var water_mesh := MeshInstance3D.new()
+	var w_plane := PlaneMesh.new()
+	w_plane.size = Vector2(1400.0, 1400.0)
+	water_mesh.mesh = w_plane
+	water_mesh.position = Vector3(0.0, -1.2, 0.0)
+	var w_mat := _make_pbr_mat(Color(0.14, 0.46, 0.56), 0.14, 0.28)
+	water_mesh.material_override = w_mat
+	add_child(water_mesh)
 
-	# Place real .glb Khmer/SEA houses around the map
-	for i in range(8):
-		var angle := (float(i) / 8.0) * TAU
-		var dist := 34.0 if i % 2 == 0 else 56.0
-		var pos := Vector3(cos(angle) * dist, 0.0, sin(angle) * dist)
-		var house := _load_glb(HOUSE_MODELS[i % HOUSE_MODELS.size()])
-		if house != null:
-			var holder := StaticBody3D.new()
-			holder.position = pos
-			holder.rotation.y = -angle + PI * 0.5
-			add_child(holder)
-			holder.add_child(house)
-			_normalize_height(house, 6.0, true)
-			var col := CollisionShape3D.new()
-			var box := BoxShape3D.new()
-			box.size = Vector3(6.0, 5.0, 6.0)
-			col.shape = box
-			col.position = Vector3(0, 2.5, 0)
-			holder.add_child(col)
-		else:
-			_add_box_obstacle(pos + Vector3(0, 1.5, 0), Vector3(6, 3, 2.5), sandstone)
+	# 3. Dirt & Sandstone Crossroads across the 600m map
+	var road_mat := _make_pbr_mat(Color(0.64, 0.52, 0.36), 0.94, 0.0)
+	var road_ns := MeshInstance3D.new()
+	var r_ns_mesh := PlaneMesh.new()
+	r_ns_mesh.size = Vector2(10.0, 480.0)
+	road_ns.mesh = r_ns_mesh
+	road_ns.position = Vector3(0.0, 0.03, 0.0)
+	road_ns.material_override = road_mat
+	add_child(road_ns)
+
+	var road_ew := MeshInstance3D.new()
+	var r_ew_mesh := PlaneMesh.new()
+	r_ew_mesh.size = Vector2(480.0, 10.0)
+	road_ew.mesh = r_ew_mesh
+	road_ew.position = Vector3(0.0, 0.035, 0.0)
+	road_ew.material_override = road_mat
+	add_child(road_ew)
+
+	# 4. Grand Multi-Tier Angkor Sandstone Temple Compound at Center
+	var sandstone := _make_pbr_mat(Color(0.60, 0.51, 0.38), 0.86, 0.04)
+	var dark_stone := _make_pbr_mat(Color(0.45, 0.38, 0.29), 0.90, 0.05)
+	_add_box_obstacle(Vector3(0.0, 1.5, 10.0), Vector3(28.0, 3.0, 28.0), dark_stone)
+	_add_box_obstacle(Vector3(0.0, 4.8, 10.0), Vector3(16.0, 4.0, 16.0), sandstone)
+	_add_box_obstacle(Vector3(0.0, 10.0, 10.0), Vector3(7.0, 8.0, 7.0), sandstone)
+	_add_box_obstacle(Vector3(0.0, 15.5, 10.0), Vector3(3.2, 4.0, 3.2), dark_stone)
+	# 4 Corner Angkor Towers
+	var corner_offsets: Array[Vector3] = [
+		Vector3(-11.0, 6.0, -1.0), Vector3(11.0, 6.0, -1.0),
+		Vector3(-11.0, 6.0, 21.0), Vector3(11.0, 6.0, 21.0),
+	]
+	for off: Vector3 in corner_offsets:
+		_add_box_obstacle(off, Vector3(4.5, 6.5, 4.5), sandstone)
+		_add_box_obstacle(off + Vector3(0.0, 4.4, 0.0), Vector3(2.4, 2.8, 2.4), dark_stone)
+
+	# 5. Four Khmer/SEA Village Clusters (20 real .glb houses total!)
+	var villages: Array[Vector3] = [
+		Vector3(78.0, 0.0, 65.0),
+		Vector3(-82.0, 0.0, 72.0),
+		Vector3(90.0, 0.0, -85.0),
+		Vector3(-88.0, 0.0, -78.0),
+	]
+	var house_idx: int = 0
+	for v_center: Vector3 in villages:
+		for j in range(5):
+			var a: float = (float(j) / 5.0) * TAU + rng.randf_range(-0.2, 0.2)
+			var r: float = 16.0 if j < 4 else 32.0
+			var pos: Vector3 = v_center + Vector3(cos(a) * r, 0.0, sin(a) * r)
+			var h_file: String = HOUSE_MODELS[house_idx % HOUSE_MODELS.size()]
+			house_idx += 1
+			var house: Node3D = _load_glb(h_file)
+			if house != null:
+				var holder := StaticBody3D.new()
+				holder.position = pos
+				holder.rotation.y = -a + PI * 0.5
+				add_child(holder)
+				holder.add_child(house)
+				_normalize_height(house, 6.4, true)
+				var col := CollisionShape3D.new()
+				var box := BoxShape3D.new()
+				box.size = Vector3(6.2, 5.2, 6.2)
+				col.shape = box
+				col.position = Vector3(0.0, 2.6, 0.0)
+				holder.add_child(col)
+			else:
+				_add_box_obstacle(pos + Vector3(0.0, 1.5, 0.0), Vector3(6.0, 3.0, 2.5), sandstone)
+
+	# 6. High-FPS Forest & Rocks via MultiMeshInstance3D (only 3 draw calls!)
+	_build_multimesh_foliage(dark_stone)
 
 	# Bullet tracer line
 	tracer_mesh = MeshInstance3D.new()
@@ -226,6 +313,84 @@ func _build_arena() -> void:
 	tracer_mesh.material_override = t_mat
 	tracer_mesh.visible = false
 	add_child(tracer_mesh)
+
+
+func _build_multimesh_foliage(rock_mat: Material) -> void:
+	var tree_count: int = 240
+	var rock_count: int = 85
+
+	# Tree Trunks MultiMesh
+	var trunk_mm := MultiMesh.new()
+	trunk_mm.transform_format = MultiMesh.TRANSFORM_3D
+	trunk_mm.instance_count = tree_count
+	var trunk_cyl := CylinderMesh.new()
+	trunk_cyl.top_radius = 0.24
+	trunk_cyl.bottom_radius = 0.36
+	trunk_cyl.height = 7.0
+	trunk_cyl.radial_segments = 7
+	trunk_mm.mesh = trunk_cyl
+
+	# Tree Canopy MultiMesh
+	var leaf_mm := MultiMesh.new()
+	leaf_mm.transform_format = MultiMesh.TRANSFORM_3D
+	leaf_mm.instance_count = tree_count
+	var leaf_sphere := SphereMesh.new()
+	leaf_sphere.radius = 2.8
+	leaf_sphere.height = 3.2
+	leaf_sphere.radial_segments = 9
+	leaf_sphere.rings = 6
+	leaf_mm.mesh = leaf_sphere
+
+	var placed: int = 0
+	var tries: int = 0
+	while placed < tree_count and tries < 900:
+		tries += 1
+		var tx: float = rng.randf_range(-245.0, 245.0)
+		var tz: float = rng.randf_range(-245.0, 245.0)
+		# Keep roads & central temple clear
+		if absf(tx) < 12.0 or absf(tz) < 12.0:
+			continue
+		if Vector2(tx, tz - 10.0).length() < 30.0:
+			continue
+		var s: float = rng.randf_range(0.75, 1.55)
+		var tr_t := Transform3D(Basis.IDENTITY.scaled(Vector3(s, s, s)), Vector3(tx, 3.5 * s, tz))
+		trunk_mm.set_instance_transform(placed, tr_t)
+		var lf_t := Transform3D(Basis.IDENTITY.scaled(Vector3(s * 1.15, s * 0.85, s * 1.15)), Vector3(tx, 7.6 * s, tz))
+		leaf_mm.set_instance_transform(placed, lf_t)
+		placed += 1
+	trunk_mm.visible_instance_count = placed
+	leaf_mm.visible_instance_count = placed
+
+	var trunk_mi := MultiMeshInstance3D.new()
+	trunk_mi.multimesh = trunk_mm
+	trunk_mi.material_override = _make_pbr_mat(Color(0.36, 0.25, 0.15), 0.92, 0.0)
+	add_child(trunk_mi)
+
+	var leaf_mi := MultiMeshInstance3D.new()
+	leaf_mi.multimesh = leaf_mm
+	leaf_mi.material_override = _make_pbr_mat(Color(0.20, 0.42, 0.16), 0.86, 0.0)
+	add_child(leaf_mi)
+
+	# Sandstone Cover Boulders MultiMesh
+	var rock_mm := MultiMesh.new()
+	rock_mm.transform_format = MultiMesh.TRANSFORM_3D
+	rock_mm.instance_count = rock_count
+	var rock_box := BoxMesh.new()
+	rock_box.size = Vector3(2.8, 1.9, 2.4)
+	rock_mm.mesh = rock_box
+	for k in range(rock_count):
+		var rx: float = rng.randf_range(-215.0, 215.0)
+		var rz: float = rng.randf_range(-215.0, 215.0)
+		if Vector2(rx, rz - 10.0).length() < 26.0:
+			rx += 34.0
+		var rs: float = rng.randf_range(0.65, 1.9)
+		var rot := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(rs, rs * 0.85, rs))
+		rock_mm.set_instance_transform(k, Transform3D(rot, Vector3(rx, 0.65 * rs, rz)))
+
+	var rock_mi := MultiMeshInstance3D.new()
+	rock_mi.multimesh = rock_mm
+	rock_mi.material_override = rock_mat
+	add_child(rock_mi)
 
 
 func _add_box_obstacle(pos: Vector3, sz: Vector3, mat: Material) -> void:
@@ -281,6 +446,7 @@ func _spawn_player() -> void:
 	if model != null:
 		player.add_child(model)
 		_normalize_height(model, 1.8, true)
+		model.rotation.y = PI
 	else:
 		var fb := MeshInstance3D.new()
 		var cm := CapsuleMesh.new()
@@ -292,18 +458,18 @@ func _spawn_player() -> void:
 		player.add_child(fb)
 
 	player_weapon_holder = Node3D.new()
-	player_weapon_holder.position = Vector3(0.32, 1.24, -0.35)
+	player_weapon_holder.position = Vector3(0.30, 1.18, -0.44)
 	player.add_child(player_weapon_holder)
 	_refresh_player_weapon_mesh()
 
 	cam_pivot = Node3D.new()
-	cam_pivot.position = Vector3(0.7, 1.75, 0)
+	cam_pivot.position = Vector3(0.58, 1.62, 0)
 	player.add_child(cam_pivot)
 
 	cam = Camera3D.new()
 	cam.fov = 64.0
-	cam.far = 450.0
-	cam.position = Vector3(0, 0.2, 4.2)
+	cam.far = 850.0
+	cam.position = Vector3(0, 0.28, 3.6)
 	cam_pivot.add_child(cam)
 	cam.current = true
 
@@ -315,7 +481,8 @@ func _refresh_player_weapon_mesh() -> void:
 	var gun := _load_glb(w_file)
 	if gun != null:
 		player_weapon_holder.add_child(gun)
-		_normalize_height(gun, 0.36, false)
+		var g_len: float = 0.34 if w_file == "weapon_pistol.glb" else (1.05 if w_file == "weapon_sniper.glb" else 0.78)
+		_normalize_max_dim(gun, g_len)
 	else:
 		var fb := MeshInstance3D.new()
 		var bm := BoxMesh.new()
@@ -328,7 +495,7 @@ func _refresh_player_weapon_mesh() -> void:
 func _spawn_bots(count: int) -> void:
 	for i in range(count):
 		var angle := (float(i) / float(count)) * TAU
-		var dist := rng.randf_range(28.0, 72.0)
+		var dist := rng.randf_range(35.0, 185.0)
 		var bot := CharacterBody3D.new()
 		bot.name = "Bot_%d" % (i + 1)
 		bot.position = Vector3(cos(angle) * dist, 0.1, sin(angle) * dist)
@@ -346,6 +513,7 @@ func _spawn_bots(count: int) -> void:
 		if model != null:
 			bot.add_child(model)
 			_normalize_height(model, 1.8, true)
+			model.rotation.y = PI
 		else:
 			var fb := MeshInstance3D.new()
 			var cm := CapsuleMesh.new()
@@ -568,8 +736,8 @@ func _update_bots(delta: float) -> void:
 func _update_zone(delta: float) -> void:
 	zone_elapsed += delta
 	if zone_elapsed >= zone_delay:
-		var t := clampf((zone_elapsed - zone_delay) / 95.0, 0.0, 1.0)
-		zone_radius = lerpf(95.0, 8.0, t)
+		var t := clampf((zone_elapsed - zone_delay) / 135.0, 0.0, 1.0)
+		zone_radius = lerpf(220.0, 10.0, t)
 		zone_mesh.scale = Vector3(zone_radius, 1, zone_radius)
 
 	zone_dmg_timer += delta
@@ -662,9 +830,9 @@ func _build_hud() -> void:
 	root.add_child(hit_marker)
 
 	# Top Stats
-	alive_label = _make_label(root, "ALIVE  12", Vector2(-210, 18), 22, Color.WHITE, Control.PRESET_TOP_RIGHT)
-	kills_label = _make_label(root, "KILLS  0", Vector2(-210, 48), 22, Color(1, 0.86, 0.3), Control.PRESET_TOP_RIGHT)
-	zone_label = _make_label(root, "ZONE  18s", Vector2(-80, 18), 20, Color(0.62, 0.84, 1.0), Control.PRESET_CENTER_TOP)
+	alive_label = _make_label(root, "ALIVE  21", Vector2(-175, 16), 22, Color.WHITE, Control.PRESET_TOP_RIGHT)
+	kills_label = _make_label(root, "KILLS  0", Vector2(-175, 46), 22, Color(1.0, 0.88, 0.28), Control.PRESET_TOP_RIGHT)
+	zone_label = _make_label(root, "ZONE  24s", Vector2(-85, 16), 22, Color(0.95, 0.98, 1.0), Control.PRESET_CENTER_TOP)
 
 	# Bottom HP & Armor bars
 	var hp_bg := ColorRect.new()
@@ -754,7 +922,10 @@ func _make_label(parent: Node, txt: String, pos: Vector2, fsize: int, col: Color
 	var l := Label.new()
 	l.text = txt
 	l.add_theme_font_size_override("font_size", fsize)
-	l.modulate = col
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	l.add_theme_constant_override("shadow_offset_x", 2)
+	l.add_theme_constant_override("shadow_offset_y", 2)
 	l.set_anchors_preset(preset)
 	l.position = pos
 	parent.add_child(l)
@@ -764,10 +935,28 @@ func _make_label(parent: Node, txt: String, pos: Vector2, fsize: int, col: Color
 func _make_btn(parent: Node, txt: String, pos: Vector2, sz: Vector2, col: Color, preset: int) -> Button:
 	var b := Button.new()
 	b.text = txt
+	b.custom_minimum_size = sz
 	b.size = sz
 	b.set_anchors_preset(preset)
 	b.position = pos
-	b.modulate = col
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(col.r, col.g, col.b, 0.86)
+	sb.corner_radius_top_left = 12
+	sb.corner_radius_top_right = 12
+	sb.corner_radius_bottom_left = 12
+	sb.corner_radius_bottom_right = 12
+	sb.border_width_left = 2
+	sb.border_width_top = 2
+	sb.border_width_right = 2
+	sb.border_width_bottom = 2
+	sb.border_color = Color(1, 1, 1, 0.35)
+	b.add_theme_stylebox_override("normal", sb)
+	b.add_theme_stylebox_override("hover", sb)
+	var sb_p: StyleBoxFlat = sb.duplicate()
+	sb_p.bg_color = Color(col.r * 0.75, col.g * 0.75, col.b * 0.75, 0.96)
+	b.add_theme_stylebox_override("pressed", sb_p)
+	b.add_theme_color_override("font_color", Color.WHITE)
+	b.add_theme_font_size_override("font_size", 18)
 	parent.add_child(b)
 	return b
 
