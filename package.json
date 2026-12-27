@@ -1,0 +1,7 @@
+{
+  "name": "angkor-royale",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Angkor Royale — Khmer battle-royale (three.js). Solo vs bots + online rooms."
+}

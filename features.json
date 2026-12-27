@@ -1,0 +1,15 @@
+[
+  {"id": "drop", "description": "Plane flies over the map; player presses ចុះចត and lands by parachute", "verify": "tools/simtest.mjs: drop path reaches phase ground after DROP button", "passes": true},
+  {"id": "move", "description": "Player walks with joystick/WASD relative to camera, blocked by houses and walls", "verify": "tools/simtest.mjs: move check changes x/z and collision blocks entry into a house core", "passes": true},
+  {"id": "loot", "description": "Walking near an item picks up weapon/ammo/medkit/armor", "verify": "tools/simtest.mjs: pickup check fills slot 0 with a rifle from a loot item", "passes": true},
+  {"id": "shoot", "description": "Fire button shoots the equipped weapon; hits reduce enemy HP and emit hit events", "verify": "tools/simtest.mjs: shoot check lands a hit on an adjacent bot and reduces HP", "passes": true},
+  {"id": "reload-heal", "description": "Reload refills the magazine from reserve; heal consumes a medkit and raises HP", "verify": "tools/simtest.mjs: reload check magazine equals weapon mag; heal check HP rises", "passes": true},
+  {"id": "bots", "description": "29 bots drop, loot, fight each other and the player", "verify": "tools/simtest.mjs: in a bot-only run actors get eliminated by other actors (kill events)", "passes": true},
+  {"id": "zone", "description": "Safe circle shrinks in 6 phases and damages actors outside it", "verify": "tools/simtest.mjs: an actor left outside the final circle loses HP and dies to zone", "passes": true},
+  {"id": "win", "description": "Player wins when the last other combatant dies while player is alive", "verify": "tools/simtest.mjs: scripted player run reaches status won", "passes": true},
+  {"id": "lose", "description": "Player loses when HP reaches 0 and sees rank and kills", "verify": "tools/simtest.mjs: idle player run reaches status lost with a rank", "passes": true},
+  {"id": "restart", "description": "លេងម្តងទៀត returns to a fresh match in under 2 s", "verify": "tools/simtest.mjs: restart equals a fresh sim state with the same seed", "passes": true},
+  {"id": "determinism", "description": "Same seed and same inputs give the same state hash", "verify": "tools/simtest.mjs: two runs with equal inputs give equal hashes", "passes": true},
+  {"id": "controls-shown", "description": "Controls and rules are listed in the menu and README (Khmer + English word controls)", "verify": "string check: index.html and README.md contain the controls list", "passes": true},
+  {"id": "online-room", "description": "Host creates a room code; a second player joins over WebRTC and both see each other move", "verify": "browser check: two tabs, host + join, snapshots show both human actors", "passes": true}
+]
